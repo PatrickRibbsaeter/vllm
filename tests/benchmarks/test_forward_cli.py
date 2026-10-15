@@ -84,6 +84,34 @@ def test_jitter_kv_lens():
         jitter_kv_lens(case, 0, 1000, 0)
 
 
+def test_run_case_rejects_exceeding_draft_tokens():
+    """run_case rejects verify cases that exceed the runner's draft capacity."""
+    from vllm.benchmarks.forward.main import run_case
+
+    case = parse_case("verify=2*4@64:3")
+    runner = SimpleNamespace(num_speculative_steps=0)
+    args = SimpleNamespace(seed=0)
+
+    with pytest.raises(
+        ValueError,
+        match="needs 3 draft tokens per request, but the runner supports 0",
+    ):
+        run_case(runner, case, args)
+
+
+def test_run_case_accepts_valid_draft_capacity():
+    """run_case proceeds past capacity validation when draft tokens are within capacity."""
+    from vllm.benchmarks.forward.main import run_case
+
+    case = parse_case("verify=2*4@64:3")
+    runner = SimpleNamespace(num_speculative_steps=3)
+    args = SimpleNamespace(seed=0)
+
+    # Valid capacity passes the draft check and proceeds to context initialization
+    with pytest.raises(AttributeError, match="vllm_config"):
+        run_case(runner, case, args)
+
+
 @pytest.mark.benchmark
 # TODO(woosuk): Support ROCm and re-enable this test there.
 @pytest.mark.skipif(

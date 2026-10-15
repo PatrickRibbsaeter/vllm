@@ -120,6 +120,15 @@ def _make_engine_args(args: argparse.Namespace, cases: list[BenchCase]):
 
 
 def run_case(runner, case: BenchCase, args: argparse.Namespace) -> dict[str, Any]:
+    max_draft_tokens = max((r.num_draft_tokens for r in case.requests), default=0)
+    runner_capacity = getattr(runner, "num_speculative_steps", 0)
+    if max_draft_tokens > runner_capacity:
+        raise ValueError(
+            f"Case '{case.name}' needs {max_draft_tokens} draft tokens per request, "
+            f"but the runner supports {runner_capacity}. "
+            "Pass --speculative-config to configure draft capacity."
+        )
+
     from vllm.benchmarks.forward.batch import build_batch
     from vllm.benchmarks.forward.capture import ForwardBench
     from vllm.benchmarks.forward.kv_init import touched_kv_views, zero_kv_blocks
